@@ -1,1 +1,146 @@
+import torch
+import math 
+import torch.nn as nn
+import torch.optim as optim 
+
+
+
+
+corpus = [
+    ["a", "b", "a"],
+    ["a", "b", "c"],
+    ["b", "a", "b"]
+]
+
+
+class BPETokenizator:
+    def __init__(self, vocab_size):
+        self.vocab_size = vocab_size
+
+        self.vocab = {}
+        self.id_to_token = {}
+
+        self.merges = {}
+
+    def get_pair_frequencies(self, corpus):
+        fat = {}
+
+        for word in corpus:
+            for i in range(len(word) - 1):
+                ror = (word[i], word[i + 1])
+                fat[ror] = fat.get(ror, 0) + 1
+
+        return fat
+
+    def merge_pair(self, corpus, best_pair):
+        new_corpus = []
+
+        for word in corpus:
+            f = []
+            i = 0
+
+            while i < len(word):
+                if (
+                    i < len(word) - 1
+                    and (word[i], word[i + 1]) == best_pair
+                ):
+                    new_token = word[i] + word[i + 1]
+                    f.append(new_token)
+                    i += 2
+                else:
+                    f.append(word[i])
+                    i += 1
+
+            new_corpus.append(f)
+
+        return new_corpus
+
+    def train(self, corpus):
+
+        for word in corpus:
+            for token in word:
+                if token not in self.vocab:
+                    token_id = len(self.vocab)
+                    self.vocab[token] = token_id
+                    self.id_to_token[token_id] = token
+
+        while len(self.vocab) < self.vocab_size:
+
+            frequencies = self.get_pair_frequencies(corpus)
+
+            if not frequencies:
+                break
+
+            best_pair = max(frequencies, key=frequencies.get)
+
+            if frequencies[best_pair] < 2:
+                break
+
+            new_token = best_pair[0] + best_pair[1]
+
+            if new_token not in self.vocab:
+                token_id = len(self.vocab)
+                self.vocab[new_token] = token_id
+                self.id_to_token[token_id] = new_token
+
+            rank = len(self.merges)
+
+            self.merges[best_pair] = {
+                "token": new_token,
+                "rank": rank
+            }
+
+            corpus = self.merge_pair(corpus, best_pair)
+
+    def find_best_pair(self, tokens):
+
+        best_rank = float("inf")
+        best_position = None
+        best_token = None
+
+        for i in range(len(tokens) - 1):
+
+            pair = (tokens[i], tokens[i + 1])
+
+            if pair in self.merges:
+
+                rank = self.merges[pair]["rank"]
+
+                if rank < best_rank:
+                    best_rank = rank
+                    best_position = i
+                    best_token = self.merges[pair]["token"]
+
+        if best_position is None:
+            return None
+
+        return best_position, best_token
+
+    def encode(self, text):
+
+        tokens = list(text)
+
+        while True:
+
+            result = self.find_best_pair(tokens)
+
+            if result is None:
+                break
+
+            position, new_token = result
+
+            tokens[position:position + 2] = [new_token]
+
+        return [self.vocab[token] for token in tokens]
+
+    def decode(self, id_tokens):
+
+        tokens = []
+
+        for token_id in token_ids:
+            if token_id in self.id_to_token:
+                tokens.append(self.id_to_token[token_id])
+
+                return "".join(tokens)
+
 
